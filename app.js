@@ -1289,7 +1289,7 @@ document.addEventListener('DOMContentLoaded', () => {
 // =========================================
 // LOGIN & ACCESS CONTROL
 // =========================================
-const ALLOWED_CLASSES = ['CB210', 'CB211', 'CB213', 'ONB103', 'B212', 'B2', 'GV'];
+const ALLOWED_CLASSES = ['CB210', 'CB211', 'CB213', 'ONB103', 'B212', 'GV'];
 const BANNED_CLASSES = ['CB201', 'CB202', 'B220', 'CB206', 'CB196', 'B209'];
 
 const STUDENTS_BY_CLASS = {
@@ -1325,10 +1325,7 @@ const STUDENTS_BY_CLASS = {
         "Nguyễn Tấn Trung", "Nguyễn Tiến Trung", "Trần Thị Ánh Tuyết", "Đặng Nguyễn Khánh Uyên",
         "Nguyễn Thị Chúc Yến"
     ],
-    'B2': [
-        "Gia Tuệ", "Gia Tuê", "Nguyễn Gia Tuệ", "Trần Gia Tuệ", "Lê Gia Tuệ"
-    ]
-};
+    };
 
 function removeVietnameseTonesB2(str) {
     return (str || '')
@@ -1385,8 +1382,20 @@ function initLoginState() {
     }
 
     // Pre-fill previously saved info if any
-    const savedName = localStorage.getItem('vstep_b2_student_name') || '';
-    const savedClass = localStorage.getItem('vstep_b2_student_class') || '';
+    let savedName = localStorage.getItem('vstep_b2_student_name') || '';
+    let savedClass = localStorage.getItem('vstep_b2_student_class') || '';
+    const normSaved = (typeof removeVietnameseTonesB2 === 'function' ? removeVietnameseTonesB2(savedName) : savedName.toLowerCase());
+    if (normSaved.includes('gia tue') || normSaved.replace(/\s+/g, '').includes('giatue') || savedClass === 'B2') {
+        localStorage.removeItem('vstep_b2_student_name');
+        localStorage.removeItem('vstep_b2_student_class');
+        localStorage.removeItem('vstep_b2_student_info');
+        localStorage.removeItem('vstep_student_info');
+        sessionStorage.removeItem('vstep_b2_session_logged_in');
+        sessionStorage.removeItem('current_user_name');
+        sessionStorage.removeItem('current_user_class');
+        savedName = '';
+        savedClass = '';
+    }
     if (studentNameInput && savedName) studentNameInput.value = savedName;
     if (studentClassInput && savedClass) studentClassInput.value = savedClass;
 
@@ -1467,13 +1476,16 @@ function handleLogin() {
 
     const normName = nameVal.toUpperCase();
     const noToneName = removeVietnameseTonesB2(normalizeNameB2(nameVal));
+    const isLockedStudent = noToneName.includes('gia tue') || noToneName.replace(/\s+/g, '').includes('giatue');
+    if (isLockedStudent || rawClassVal.toUpperCase().includes('B2') && !rawClassVal.toUpperCase().includes('B212')) {
+        showLoginError('Tài khoản học viên "Gia Tuệ" hiện đã bị KHÓA! Vui lòng liên hệ Giáo viên (Cô Nguyệt).');
+        if (studentNameInput) studentNameInput.focus();
+        return;
+    }
+
     let finalClassVal = rawClassVal.replace(/^(LỚP|LOP|CLASS)\s*/i, '');
     const noToneClass = removeVietnameseTonesB2(finalClassVal.toLowerCase()).replace(/[^a-z0-9]/g, '').toUpperCase();
-    if (noToneClass === 'B2' || noToneClass.includes('GIATUE')) {
-        finalClassVal = 'B2';
-    } else {
-        finalClassVal = noToneClass;
-    }
+    finalClassVal = noToneClass;
 
     const cleanedPwd = cleanAccessPassword(passwordVal);
     const isValidPassword = ['STUDYHARD', 'VSTEPSEPTEMBER', 'VSTEPWRITING', 'VSTEOWRITING', 'PRACTICEWRITING', 'PTMN'].includes(cleanedPwd);
@@ -1496,7 +1508,7 @@ function handleLogin() {
 
     // 2. Kiểm tra lớp hợp lệ
     if (!finalClassVal || !ALLOWED_CLASSES.includes(finalClassVal)) {
-        showLoginError('Hệ thống hiện chỉ mở cho các lớp: CB210, CB211, CB213, ONB103, B212 và Gia Tuệ (B2)!');
+        showLoginError('Hệ thống hiện chỉ mở cho các lớp: CB210, CB211, CB213, ONB103, B212!');
         if (studentClassInput) studentClassInput.focus();
         return;
     }
@@ -1518,14 +1530,7 @@ function handleLogin() {
             return;
         }
         finalStudentName = 'Cô Nguyệt (PTMN)';
-    } else if (finalClassVal === 'B2') {
-        const isGiaTue = noToneName.includes('gia tue') || noToneName.replace(/\s+/g, '').includes('giatue');
-        if (!isGiaTue) {
-            showLoginError('Mã lớp B2 hiện chỉ dành riêng cho học viên Gia Tuệ (B2)!');
-            if (studentNameInput) studentNameInput.focus();
-            return;
-        }
-        finalStudentName = 'Gia Tuệ';
+
     } else {
         // Bắt buộc kiểm tra tên trong danh sách lớp chính thức (B212, CB210, CB211, CB213, ONB103)
         const roster = STUDENTS_BY_CLASS[finalClassVal] || [];
