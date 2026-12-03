@@ -31,6 +31,7 @@ let evaluationIcon;
 
 // Recitation State
 let activeEssayTypeId = 'adv-disadv';
+let activeRecitationOutlineIndex = 0;
 let currentQuestionIndex = 0;
 let activeQuestions = [];
 let questionScores = [];
@@ -154,15 +155,40 @@ function updateGlobalProgress() {
     }
 }
 
+function getCompletedOutlines() {
+    try {
+        const raw = localStorage.getItem('vstep_b2_completed_outlines');
+        return raw ? JSON.parse(raw) : {};
+    } catch (e) {
+        return {};
+    }
+}
+
+function markOutlineCompleted(typeId, outlineIndex) {
+    if (!typeId || typeof outlineIndex !== 'number') return;
+    const map = getCompletedOutlines();
+    if (!Array.isArray(map[typeId])) map[typeId] = [];
+    if (!map[typeId].includes(outlineIndex)) {
+        map[typeId].push(outlineIndex);
+        try {
+            localStorage.setItem('vstep_b2_completed_outlines', JSON.stringify(map));
+        } catch (e) {
+            console.error('Failed to write completed outlines to localStorage:', e);
+        }
+    }
+}
+
 function resetLearningProgress() {
     if (confirm('Bạn có chắc chắn muốn làm mới toàn bộ tiến độ học tập và các dạng bài đã đạt không?')) {
         try {
             localStorage.removeItem('vstep_b2_completed_essays');
+            localStorage.removeItem('vstep_b2_completed_outlines');
         } catch (e) {
             console.error('Failed to clear localStorage:', e);
         }
         updateGlobalProgress();
         renderNav();
+        renderRecitationOutlineTabs();
         alert('Đã làm mới tiến độ học tập thành công!');
     }
 }
@@ -396,14 +422,99 @@ function getStudentDisplayInfo() {
     return 'Học viên VSTEP B2';
 }
 
+function getRecitationOutlines(typeId) {
+    const raw = recitationQuestions[typeId];
+    if (Array.isArray(raw) && raw.length > 0 && Array.isArray(raw[0].questions)) {
+        return raw;
+    }
+    return null;
+}
+
+function renderRecitationOutlineTabs() {
+    const tabsWrap = document.getElementById('recitationOutlineTabs');
+    if (!tabsWrap) return;
+
+    const outlines = getRecitationOutlines(activeEssayTypeId);
+    if (!outlines || outlines.length <= 1) {
+        tabsWrap.innerHTML = '';
+        tabsWrap.classList.add('hidden');
+        return;
+    }
+
+    if (activeRecitationOutlineIndex < 0 || activeRecitationOutlineIndex >= outlines.length || isOutlineLocked(activeEssayTypeId, activeRecitationOutlineIndex)) {
+        const firstUnlocked = outlines.findIndex((_, idx) => !isOutlineLocked(activeEssayTypeId, idx));
+        activeRecitationOutlineIndex = firstUnlocked >= 0 ? firstUnlocked : 0;
+    }
+
+    const completedMap = getCompletedOutlines();
+    const completedList = Array.isArray(completedMap[activeEssayTypeId]) ? completedMap[activeEssayTypeId] : [];
+
+    tabsWrap.classList.remove('hidden');
+    tabsWrap.innerHTML = `
+        <div class="recitation-outline-tabs-label">
+            <i class="fa-solid fa-layer-group"></i> Chọn dàn ý để trả bài (mỗi dàn ý trả bài độc lập từ câu 1 Mở bài):
+        </div>
+        <div class="outline-variant-tabs-nav ${outlines.length === 2 ? 'nav-cols-2' : 'nav-cols-3'}">
+            ${outlines.map((outline, idx) => {
+                const isLocked = isOutlineLocked(activeEssayTypeId, idx);
+                const isActive = idx === activeRecitationOutlineIndex;
+                const isDone = !isLocked && completedList.includes(idx);
+                let rightBadge = '';
+                if (isLocked) {
+                    rightBadge = '<span class="tab-lock-badge"><i class="fa-solid fa-lock"></i> Khoá</span>';
+                } else if (isDone) {
+                    rightBadge = '<span class="tab-done-badge"><i class="fa-solid fa-circle-check"></i> Đã đạt</span>';
+                }
+                return `
+                    <button type="button" class="outline-variant-tab-btn ${isActive ? 'active' : ''} ${isLocked ? 'is-locked' : ''}" data-recitation-outline="${idx}">
+                        <div class="variant-tab-header">
+                            <span class="variant-tab-badge ${isLocked ? 'is-locked' : ''}">
+                                <i class="fa-solid ${isLocked ? 'fa-lock' : 'fa-pen-to-square'}"></i> ${outline.shortTitle}
+                            </span>
+                            ${rightBadge}
+                        </div>
+                        <div class="variant-tab-title">${outline.subtitle}</div>
+                        <div class="recitation-outline-count">
+                            <i class="fa-solid ${isLocked ? 'fa-lock' : 'fa-list-check'}"></i>
+                            ${isLocked ? 'Chưa mở cho lớp' : `${outline.questions.length} câu hỏi`}
+                        </div>
+                    </button>
+                `;
+            }).join('')}
+        </div>
+    `;
+
+    tabsWrap.querySelectorAll('button[data-recitation-outline]').forEach(btn => {
+        btn.addEventListener('click', () => {
+            const idx = parseInt(btn.dataset.recitationOutline, 10);
+            if (isOutlineLocked(activeEssayTypeId, idx)) {
+                const userClass = getUserClass();
+                showToast(getOutlineLockMessage(userClass), 'warning');
+                return;
+            }
+            if (idx === activeRecitationOutlineIndex && recitationQuizBox && !recitationQuizBox.classList.contains('hidden')) {
+                return;
+            }
+            activeRecitationOutlineIndex = idx;
+            resetRecitationUI(true);
+        });
+    });
+}
+
 // Reset Recitation State and UI - Luôn bắt đầu từ câu đầu tiên của Mở bài
 function resetRecitationUI(isRestart = false) {
-    let allQuestions = recitationQuestions[activeEssayTypeId] || [];
-    if (activeEssayTypeId === 'cause-effect' && isOutlineLocked('cause-effect', 2)) {
-        // Chỉ trả bài 2 dàn ý đầu (Dàn ý 01 & Dàn ý 02) cho các lớp đang khoá Dàn ý 3-6
-        allQuestions = allQuestions.filter(q => !q.cue.includes('[DÀN Ý 03') && !q.cue.includes('[DÀN Ý 04') && !q.cue.includes('[DÀN Ý 05') && !q.cue.includes('[DÀN Ý 06'));
+    const outlines = getRecitationOutlines(activeEssayTypeId);
+    if (outlines) {
+        if (activeRecitationOutlineIndex < 0 || activeRecitationOutlineIndex >= outlines.length || isOutlineLocked(activeEssayTypeId, activeRecitationOutlineIndex)) {
+            const firstUnlocked = outlines.findIndex((_, idx) => !isOutlineLocked(activeEssayTypeId, idx));
+            activeRecitationOutlineIndex = firstUnlocked >= 0 ? firstUnlocked : 0;
+        }
+        activeQuestions = outlines[activeRecitationOutlineIndex] ? outlines[activeRecitationOutlineIndex].questions : [];
+        renderRecitationOutlineTabs();
+    } else {
+        activeQuestions = recitationQuestions[activeEssayTypeId] || [];
+        renderRecitationOutlineTabs();
     }
-    activeQuestions = allQuestions;
 
     // Luôn xoá tiến độ tạm và đưa câu hỏi về câu đầu tiên của Mở bài (Index 0)
     clearSavedRecitationProgress();
@@ -657,6 +768,9 @@ function showEvaluationResult() {
     // Get active essay type data for dynamic title
     const typeData = essayTypes.find(t => t.id === activeEssayTypeId);
     const essayTitleEn = typeData ? typeData.titleEn : 'This Essay Type';
+    const outlines = getRecitationOutlines(activeEssayTypeId);
+    const activeOutline = outlines ? outlines[activeRecitationOutlineIndex] : null;
+    const completedLabel = activeOutline ? `${activeOutline.outlineName} (${essayTitleEn})` : essayTitleEn;
     
     const evalCard = document.querySelector('.evaluation-card');
     
@@ -666,7 +780,7 @@ function showEvaluationResult() {
             resultStatusVal.textContent = 'ĐẠT';
         }
         if (resultMessageVal) {
-            resultMessageVal.textContent = `Chúc mừng bạn đã chinh phục được ${essayTitleEn}. Nhiệm vụ đã được hoàn thành, hãy tiếp tục với phần tiếp theo.`;
+            resultMessageVal.textContent = `Chúc mừng bạn đã chinh phục được ${completedLabel}. Nhiệm vụ đã được hoàn thành, hãy tiếp tục với phần tiếp theo.`;
         }
         if (evaluationIcon) {
             evaluationIcon.innerHTML = '<i class="fa-solid fa-circle-check"></i>';
@@ -675,7 +789,21 @@ function showEvaluationResult() {
             evalCard.classList.remove('failed');
             evalCard.classList.add('passed');
         }
-        markEssayCompleted(activeEssayTypeId);
+        if (outlines) {
+            markOutlineCompleted(activeEssayTypeId, activeRecitationOutlineIndex);
+            renderRecitationOutlineTabs();
+            const completedMap = getCompletedOutlines();
+            const doneList = Array.isArray(completedMap[activeEssayTypeId]) ? completedMap[activeEssayTypeId] : [];
+            const unlockedIndices = outlines
+                .map((_, idx) => idx)
+                .filter(idx => !isOutlineLocked(activeEssayTypeId, idx));
+            const allUnlockedDone = unlockedIndices.length > 0 && unlockedIndices.every(idx => doneList.includes(idx));
+            if (allUnlockedDone) {
+                markEssayCompleted(activeEssayTypeId);
+            }
+        } else {
+            markEssayCompleted(activeEssayTypeId);
+        }
     } else {
         // Failed state
         if (resultStatusVal) {
@@ -1020,6 +1148,7 @@ function selectEssayType(id) {
         return;
     }
     activeEssayTypeId = id;
+    activeRecitationOutlineIndex = 0;
     
     // Update active nav
     document.querySelectorAll('.nav-item').forEach(item => {
