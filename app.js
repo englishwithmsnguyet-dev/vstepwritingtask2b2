@@ -119,12 +119,11 @@ function markEssayCompleted(id) {
 function updateGlobalProgress() {
     const completed = getCompletedEssays();
     const userClass = getUserClass();
-    const isSingleTypeClass = (userClass === 'B212');
-    const isTwoTypeClass = ['CB211', 'CB213', 'ONB103'].includes(userClass);
-    const total = isSingleTypeClass ? 1 : (isTwoTypeClass ? 2 : 4);
-    const validCompleted = isSingleTypeClass
-        ? completed.filter(id => id === 'adv-disadv')
-        : (isTwoTypeClass ? completed.filter(id => id === 'adv-disadv' || id === 'cause-effect') : completed);
+    const isTwoTypeClass = ['CB211', 'CB213', 'ONB103', 'B212'].includes(userClass);
+    const total = isTwoTypeClass ? 2 : 4;
+    const validCompleted = isTwoTypeClass
+        ? completed.filter(id => id === 'adv-disadv' || id === 'cause-effect')
+        : completed;
     const count = validCompleted.length;
     const percent = Math.round((count / total) * 100);
 
@@ -146,7 +145,7 @@ function updateGlobalProgress() {
         if (count === 0) {
             dashStatus.textContent = "Chưa hoàn thành dạng bài nào. Hãy bắt đầu học tập!";
         } else if (count === total) {
-            dashStatus.textContent = (isSingleTypeClass || isTwoTypeClass)
+            dashStatus.textContent = isTwoTypeClass
                 ? "🎉 TUYỆT VỜI! Bạn đã xuất sắc hoàn thành các dạng bài được mở cho lớp của mình!"
                 : "🎉 TUYỆT VỜI! Bạn đã xuất sắc chinh phục tất cả 4 dạng luận VSTEP Writing Task 02!";
         } else {
@@ -399,7 +398,12 @@ function getStudentDisplayInfo() {
 
 // Reset Recitation State and UI - Luôn bắt đầu từ câu đầu tiên của Mở bài
 function resetRecitationUI(isRestart = false) {
-    activeQuestions = recitationQuestions[activeEssayTypeId] || [];
+    let allQuestions = recitationQuestions[activeEssayTypeId] || [];
+    if (activeEssayTypeId === 'cause-effect' && isOutlineLocked('cause-effect', 2)) {
+        // Chỉ trả bài 2 dàn ý đầu (Dàn ý 01 & Dàn ý 02) cho các lớp đang khoá Dàn ý 3-6
+        allQuestions = allQuestions.filter(q => !q.cue.includes('[DÀN Ý 03') && !q.cue.includes('[DÀN Ý 04') && !q.cue.includes('[DÀN Ý 05') && !q.cue.includes('[DÀN Ý 06'));
+    }
+    activeQuestions = allQuestions;
 
     // Luôn xoá tiến độ tạm và đưa câu hỏi về câu đầu tiên của Mở bài (Index 0)
     clearSavedRecitationProgress();
@@ -772,30 +776,21 @@ function isTeacherUser() {
 }
 
 function getTypeLockMessage(userClass) {
-    if (userClass === 'B212') {
-        return `🔒 Dạng luận này tạm thời chưa mở cho lớp ${userClass}. Lớp hiện mở dạng luận TYPE 01!`;
-    }
     return `🔒 Dạng luận này tạm thời chưa mở cho lớp ${userClass || 'của bạn'}. Lớp hiện mở Dạng 01 và 2 dàn ý đầu của Dạng 02!`;
 }
 
 function getOutlineLockMessage(userClass) {
-    if (userClass === 'B212') {
-        return `🔒 Dàn ý này tạm thời chưa mở cho lớp ${userClass}. Lớp hiện mở dạng luận TYPE 01!`;
-    }
-    return `🔒 Dàn ý này tạm thời chưa mở cho lớp ${userClass || 'của bạn'}. Lớp hiện mở Dàn ý 01 và 2 dàn ý đầu của Dạng 02!`;
+    return `🔒 Dàn ý này tạm thời chưa mở cho lớp ${userClass || 'của bạn'}. Lớp hiện mở Dạng 01 và 2 dàn ý đầu của Dạng 02!`;
 }
 
 function isTypeLocked(typeId) {
     const userClass = getUserClass();
     if (userClass === 'GV') return false;
-    if (userClass === 'B212') {
-        return typeId !== 'adv-disadv';
-    }
-    if (['CB211', 'CB213', 'ONB103'].includes(userClass)) {
+    if (['CB211', 'CB213', 'ONB103', 'B212'].includes(userClass)) {
         return (typeId === 'opinion' || typeId === 'discussion');
     }
     if (!userClass) {
-        return typeId !== 'adv-disadv';
+        return (typeId === 'opinion' || typeId === 'discussion');
     }
     return false;
 }
@@ -803,20 +798,17 @@ function isTypeLocked(typeId) {
 function isOutlineLocked(typeId, outlineIndex) {
     const userClass = getUserClass();
     if (userClass === 'GV') return false;
-    if (userClass === 'B212') {
-        if (typeId !== 'adv-disadv') return true;
-        return false;
-    }
-    if (['CB211', 'CB213', 'ONB103'].includes(userClass)) {
+    if (['CB211', 'CB213', 'ONB103', 'B212'].includes(userClass)) {
         if (typeId === 'cause-effect') {
-            return outlineIndex >= 2; // Only first 2 outlines (index 0 and 1) are unlocked
+            return outlineIndex >= 2; // Chỉ mở 2 dàn ý đầu (index 0 và 1), khoá Dàn ý 3, 4, 5, 6
         }
         if (typeId === 'opinion' || typeId === 'discussion') {
             return true;
         }
     }
-    if (!userClass && typeId !== 'adv-disadv') {
-        return true;
+    if (!userClass) {
+        if (typeId === 'cause-effect') return outlineIndex >= 2;
+        if (typeId === 'opinion' || typeId === 'discussion') return true;
     }
     return false;
 }
