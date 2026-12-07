@@ -120,7 +120,7 @@ function markEssayCompleted(id) {
 function updateGlobalProgress() {
     const completed = getCompletedEssays();
     const userClass = getUserClass();
-    const isTwoTypeClass = ['CB211', 'CB213', 'ONB103', 'B212'].includes(userClass);
+    const isTwoTypeClass = ['B212'].includes(userClass);
     const total = isTwoTypeClass ? 2 : 4;
     const validCompleted = isTwoTypeClass
         ? completed.filter(id => id === 'adv-disadv' || id === 'cause-effect')
@@ -914,7 +914,7 @@ function getOutlineLockMessage(userClass) {
 function isTypeLocked(typeId) {
     const userClass = getUserClass();
     if (userClass === 'GV') return false;
-    if (['CB211', 'CB213', 'ONB103', 'B212'].includes(userClass)) {
+    if (['B212'].includes(userClass)) {
         return (typeId === 'opinion' || typeId === 'discussion');
     }
     if (!userClass) {
@@ -926,7 +926,7 @@ function isTypeLocked(typeId) {
 function isOutlineLocked(typeId, outlineIndex) {
     const userClass = getUserClass();
     if (userClass === 'GV') return false;
-    if (['CB211', 'CB213', 'ONB103', 'B212'].includes(userClass)) {
+    if (['B212'].includes(userClass)) {
         if (typeId === 'cause-effect') {
             return outlineIndex >= 2; // Chỉ mở 2 dàn ý đầu (index 0 và 1), khoá Dàn ý 3, 4, 5, 6
         }
