@@ -904,11 +904,11 @@ function isTeacherUser() {
 }
 
 function getTypeLockMessage(userClass) {
-    return `🔒 Dạng luận này tạm thời chưa mở cho lớp ${userClass || 'của bạn'}. Lớp hiện mở Dạng 01 và 2 dàn ý đầu của Dạng 02!`;
+    return `🔒 Dạng luận này tạm thời chưa mở cho lớp ${userClass || 'của bạn'}. Lớp hiện mở Dạng 01 và Dạng 02!`;
 }
 
 function getOutlineLockMessage(userClass) {
-    return `🔒 Dàn ý này tạm thời chưa mở cho lớp ${userClass || 'của bạn'}. Lớp hiện mở Dạng 01 và 2 dàn ý đầu của Dạng 02!`;
+    return `🔒 Dàn ý này tạm thời chưa mở cho lớp ${userClass || 'của bạn'}. Lớp hiện mở Dạng 01 và Dạng 02!`;
 }
 
 function isTypeLocked(typeId) {
@@ -926,17 +926,8 @@ function isTypeLocked(typeId) {
 function isOutlineLocked(typeId, outlineIndex) {
     const userClass = getUserClass();
     if (userClass === 'GV') return false;
-    if (['B212'].includes(userClass)) {
-        if (typeId === 'cause-effect') {
-            return outlineIndex >= 2; // Chỉ mở 2 dàn ý đầu (index 0 và 1), khoá Dàn ý 3, 4, 5, 6
-        }
-        if (typeId === 'opinion' || typeId === 'discussion') {
-            return true;
-        }
-    }
-    if (!userClass) {
-        if (typeId === 'cause-effect') return outlineIndex >= 2;
-        if (typeId === 'opinion' || typeId === 'discussion') return true;
+    if (['B212'].includes(userClass) || !userClass) {
+        return (typeId === 'opinion' || typeId === 'discussion');
     }
     return false;
 }
