@@ -120,10 +120,10 @@ function markEssayCompleted(id) {
 function updateGlobalProgress() {
     const completed = getCompletedEssays();
     const userClass = getUserClass();
-    const isTwoTypeClass = ['B212'].includes(userClass);
-    const total = isTwoTypeClass ? 2 : 4;
-    const validCompleted = isTwoTypeClass
-        ? completed.filter(id => id === 'adv-disadv' || id === 'cause-effect')
+    const isThreeTypeClass = ['B212'].includes(userClass);
+    const total = isThreeTypeClass ? 3 : 4;
+    const validCompleted = isThreeTypeClass
+        ? completed.filter(id => id === 'adv-disadv' || id === 'cause-effect' || id === 'opinion')
         : completed;
     const count = validCompleted.length;
     const percent = Math.round((count / total) * 100);
@@ -146,7 +146,7 @@ function updateGlobalProgress() {
         if (count === 0) {
             dashStatus.textContent = "Chưa hoàn thành dạng bài nào. Hãy bắt đầu học tập!";
         } else if (count === total) {
-            dashStatus.textContent = isTwoTypeClass
+            dashStatus.textContent = isThreeTypeClass
                 ? "🎉 TUYỆT VỜI! Bạn đã xuất sắc hoàn thành các dạng bài được mở cho lớp của mình!"
                 : "🎉 TUYỆT VỜI! Bạn đã xuất sắc chinh phục tất cả 4 dạng luận VSTEP Writing Task 02!";
         } else {
@@ -904,21 +904,18 @@ function isTeacherUser() {
 }
 
 function getTypeLockMessage(userClass) {
-    return `🔒 Dạng luận này tạm thời chưa mở cho lớp ${userClass || 'của bạn'}. Lớp hiện mở Dạng 01 và Dạng 02!`;
+    return `🔒 Dạng luận này tạm thời chưa mở cho lớp ${userClass || 'của bạn'}. Lớp hiện mở Dạng 01, Dạng 02 và Dạng 03!`;
 }
 
 function getOutlineLockMessage(userClass) {
-    return `🔒 Dàn ý này tạm thời chưa mở cho lớp ${userClass || 'của bạn'}. Lớp hiện mở Dạng 01 và Dạng 02!`;
+    return `🔒 Dàn ý này tạm thời chưa mở cho lớp ${userClass || 'của bạn'}. Lớp hiện mở Dạng 01, Dạng 02 và Dạng 03!`;
 }
 
 function isTypeLocked(typeId) {
     const userClass = getUserClass();
     if (userClass === 'GV') return false;
-    if (['B212'].includes(userClass)) {
-        return (typeId === 'opinion' || typeId === 'discussion');
-    }
-    if (!userClass) {
-        return (typeId === 'opinion' || typeId === 'discussion');
+    if (['B212'].includes(userClass) || !userClass) {
+        return typeId === 'discussion';
     }
     return false;
 }
@@ -927,7 +924,7 @@ function isOutlineLocked(typeId, outlineIndex) {
     const userClass = getUserClass();
     if (userClass === 'GV') return false;
     if (['B212'].includes(userClass) || !userClass) {
-        return (typeId === 'opinion' || typeId === 'discussion');
+        return typeId === 'discussion';
     }
     return false;
 }
