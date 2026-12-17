@@ -119,13 +119,8 @@ function markEssayCompleted(id) {
 
 function updateGlobalProgress() {
     const completed = getCompletedEssays();
-    const userClass = getUserClass();
-    const isThreeTypeClass = ['B212'].includes(userClass);
-    const total = isThreeTypeClass ? 3 : 4;
-    const validCompleted = isThreeTypeClass
-        ? completed.filter(id => id === 'adv-disadv' || id === 'cause-effect' || id === 'opinion')
-        : completed;
-    const count = validCompleted.length;
+    const total = 4;
+    const count = completed.length;
     const percent = Math.round((count / total) * 100);
 
     // Update Sidebar progress
@@ -146,9 +141,7 @@ function updateGlobalProgress() {
         if (count === 0) {
             dashStatus.textContent = "Chưa hoàn thành dạng bài nào. Hãy bắt đầu học tập!";
         } else if (count === total) {
-            dashStatus.textContent = isThreeTypeClass
-                ? "🎉 TUYỆT VỜI! Bạn đã xuất sắc hoàn thành các dạng bài được mở cho lớp của mình!"
-                : "🎉 TUYỆT VỜI! Bạn đã xuất sắc chinh phục tất cả 4 dạng luận VSTEP Writing Task 02!";
+            dashStatus.textContent = "🎉 TUYỆT VỜI! Bạn đã xuất sắc chinh phục tất cả 4 dạng luận VSTEP Writing Task 02!";
         } else {
             dashStatus.textContent = `Đã chinh phục ${count}/${total} dạng bài. Hãy tiếp tục nhiệm vụ tiếp theo!`;
         }
@@ -912,20 +905,10 @@ function getOutlineLockMessage(userClass) {
 }
 
 function isTypeLocked(typeId) {
-    const userClass = getUserClass();
-    if (userClass === 'GV') return false;
-    if (['B212'].includes(userClass) || !userClass) {
-        return typeId === 'discussion';
-    }
     return false;
 }
 
 function isOutlineLocked(typeId, outlineIndex) {
-    const userClass = getUserClass();
-    if (userClass === 'GV') return false;
-    if (['B212'].includes(userClass) || !userClass) {
-        return typeId === 'discussion';
-    }
     return false;
 }
 
